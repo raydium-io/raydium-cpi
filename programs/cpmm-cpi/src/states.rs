@@ -6,6 +6,7 @@ pub const POOL_VAULT_SEED: &str = "pool_vault";
 pub const OBSERVATION_SEED: &str = "observation";
 pub const AMM_CONFIG_SEED: &str = "amm_config";
 pub const PERMISSION_SEED: &str = "permission";
+pub const CREATOR_FEE_SHARE_SEED: &str = "creator_fee_share";
 
 // Number of ObservationState element
 pub const OBSERVATION_NUM: usize = 100;
