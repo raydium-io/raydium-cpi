@@ -10,6 +10,10 @@ pub const POOL_VESTING_SEED: &str = "pool_vesting";
 pub const PLATFORM_FEE_VAULT_AUTH_SEED: &str = "platform_fee_vault_auth_seed";
 pub const CREATOR_FEE_VAULT_AUTH_SEED: &str = "creator_fee_vault_auth_seed";
 
+/// Seeds of the per-owner fee vaults
+pub const PLATFORM_FEE_VAULT_SEED: &str = "platform_fee_vault_seed";
+pub const CREATOR_FEE_VAULT_SEED: &str = "creator_fee_vault_seed";
+
 pub const PLATFORM_CONFIG_SEED: &str = "platform_config";
 pub const NAME_SIZE: usize = 64;
 pub const WEB_SIZE: usize = 256;
@@ -425,6 +429,8 @@ pub struct PlatformConfigInfo {
 /// * `name` - Name of the platform
 /// * `web` - Website of the platform
 /// * `img` - Image link of the platform
+/// * `creator_fee_rate` - Fee rate of the token creator
+/// * `platform_vesting_scale` - Share of the vesting amount assigned to the platform
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Debug)]
 pub struct PlatformParams {
     pub migrate_nft_info: MigrateNftInfo,
@@ -432,12 +438,18 @@ pub struct PlatformParams {
     pub name: String,
     pub web: String,
     pub img: String,
+    pub creator_fee_rate: u64,
+    pub platform_vesting_scale: u64,
 }
 
 /// Platform fee vault addres
 pub fn platform_fee_vault(platform_config: &Pubkey, quote_token_mint: &Pubkey) -> Pubkey {
     let (expect_platform_fee_vault, bump) = Pubkey::find_program_address(
-        &[platform_config.as_ref(), quote_token_mint.as_ref()],
+        &[
+            PLATFORM_FEE_VAULT_SEED.as_bytes(),
+            platform_config.as_ref(),
+            quote_token_mint.as_ref(),
+        ],
         &crate::id(),
     );
     expect_platform_fee_vault
@@ -446,7 +458,11 @@ pub fn platform_fee_vault(platform_config: &Pubkey, quote_token_mint: &Pubkey) -
 /// Creator fee vault address
 pub fn creator_fee_vault(creator: &Pubkey, quote_token_mint: &Pubkey) -> Pubkey {
     let (expect_creator_fee_vault, bump) = Pubkey::find_program_address(
-        &[creator.as_ref(), quote_token_mint.key().as_ref()],
+        &[
+            CREATOR_FEE_VAULT_SEED.as_bytes(),
+            creator.as_ref(),
+            quote_token_mint.as_ref(),
+        ],
         &crate::id(),
     );
     expect_creator_fee_vault
