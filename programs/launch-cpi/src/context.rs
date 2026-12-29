@@ -497,12 +497,14 @@ pub struct Swap<'info> {
     // system_program
 
     //  seeds = [
+    //     PLATFORM_FEE_VAULT_SEED,
     //     platform_config,
     //     quote_token_mint
     // ],
     // platform_fee_vault
 
     //  seeds = [
+    //     CREATOR_FEE_VAULT_SEED,
     //     creator,
     //     quote_token_mint
     // ],
@@ -664,6 +666,10 @@ pub struct CreatePlatformConfig<'info> {
     /// CHECK: Support the creation of token2022's token and the extension of transferFeeConfig.
     #[account()]
     pub transfer_fee_extension_authority: UncheckedAccount<'info>,
+
+    /// CHECK: The wallet that receives the platform's vested tokens
+    #[account()]
+    pub platform_vesting_wallet: UncheckedAccount<'info>,
 }
 
 /// Accounts required for claim platform fee
@@ -757,6 +763,7 @@ pub struct ClaimPlatformFeeFromVault<'info> {
     #[account(
         mut,
         seeds = [
+            crate::PLATFORM_FEE_VAULT_SEED.as_bytes(),
             platform_config.key().as_ref(),
             quote_mint.key().as_ref()
         ],
@@ -876,6 +883,7 @@ pub struct ClaimCreatorFee<'info> {
     #[account(
         mut,
         seeds = [
+            crate::CREATOR_FEE_VAULT_SEED.as_bytes(),
             creator.key().as_ref(),
             quote_mint.key().as_ref()
         ],
