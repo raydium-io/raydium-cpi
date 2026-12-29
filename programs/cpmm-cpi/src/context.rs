@@ -606,4 +606,15 @@ pub struct CollectCreatorFee<'info> {
     pub associated_token_program: Program<'info, AssociatedToken>,
     /// To create a new program account
     pub system_program: Program<'info, System>,
+
+    /// CHECK: always passed, but not required to exist
+    #[account(
+        seeds = [
+            CREATOR_FEE_SHARE_SEED.as_bytes(),
+            creator.key().as_ref(),
+            amm_config.key().as_ref(),
+        ],
+        bump,
+    )]
+    pub creator_fee_share: UncheckedAccount<'info>,
 }

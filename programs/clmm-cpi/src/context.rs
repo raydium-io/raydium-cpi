@@ -1029,6 +1029,7 @@ pub struct CollectRemainingRewards<'info> {
     #[account(mut)]
     pub pool_state: AccountLoader<'info, PoolState>,
     /// Reward vault transfer remaining token to founder token account
+    #[account(mut)]
     pub reward_token_vault: Box<InterfaceAccount<'info, TokenAccount>>,
     /// The mint of reward token vault
     #[account(
