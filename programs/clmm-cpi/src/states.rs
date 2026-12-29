@@ -475,3 +475,70 @@ pub struct ObservationState {
 impl ObservationState {
     pub const LEN: usize = 8 + 1 + 8 + 2 + 32 + (Observation::LEN * OBSERVATION_NUM) + 8 * 4;
 }
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Debug, PartialEq, Eq)]
+pub enum CollectFeeOn {
+    /// The fee is collected from the input token.
+    FromInput,
+    /// The fee is collected from token0.
+    Token0Only,
+    /// The fee is collected from token1.
+    Token1Only,
+}
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Debug)]
+pub struct CreateCustomizableParams {
+    pub sqrt_price_x64: u128,
+    pub collect_fee_on: CollectFeeOn,
+    pub enable_dynamic_fee: bool,
+}
+
+/// A limit order placed on one tick
+#[account]
+#[derive(Default, Debug)]
+pub struct LimitOrderState {
+    pub pool_id: Pubkey,
+    /// Owner of this limit order
+    pub owner: Pubkey,
+    pub tick_index: i32,
+    pub zero_for_one: bool,
+    /// Order phase of this limit order, aligned with `TickState.order_phase` for FIFO semantics
+    pub order_phase: u64,
+    /// Total amount of the limit order
+    pub total_amount: u64,
+    /// Filled amount of the limit order (informational, for events/display)
+    pub filled_amount: u64,
+    /// The unfilled amount when the current computation segment started.
+    /// Set to total_amount on open, reset on decrease. Never updated during settle —
+    /// this avoids cascading floor-division error across multiple settles.
+    pub settle_base: u64,
+    /// Cumulative output paid to user in the current segment. Reset on decrease.
+    /// Each settle computes total_output from the segment base and pays the diff
+    /// (total_output - settled_output), limiting dust deduction to once per segment.
+    pub settled_output: u64,
+    /// Order open time
+    pub open_time: u64,
+    /// Snapshot of `TickState.unfilled_ratio_x64` at the time this segment started (Q64.64).
+    /// Initialized to Q64 on open; reset to tick's current ratio on decrease.
+    pub unfilled_ratio_x64: u128,
+    pub padding: [u64; 4],
+}
+
+impl LimitOrderState {
+    pub const LEN: usize = 8 + 32 + 32 + 4 + 1 + 8 + 8 + 8 + 8 + 8 + 8 + 16 + 8 * 4;
+}
+
+/// Per-wallet counter used to derive limit order addresses
+#[account]
+#[derive(Default, Debug)]
+pub struct LimitOrderNonce {
+    pub user_wallet: Pubkey,
+    pub nonce_index: u8,
+    // The next nonce, used to create user's limit order PDA account.
+    pub order_nonce: u64,
+    pub padding: [u64; 4],
+}
+
+impl LimitOrderNonce {
+    pub const LEN: usize = 8 + 32 + 1 + 8 + 8 * 4;
+}

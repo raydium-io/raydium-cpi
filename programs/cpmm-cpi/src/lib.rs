@@ -145,4 +145,41 @@ pub mod raydium_cpmm {
     pub fn collect_creator_fee(ctx: Context<CollectCreatorFee>) -> Result<()> {
         Ok(())
     }
+
+    /// Creates a pool for the given token pair with creator fee settings chosen by the creator.
+    ///
+    /// Same flow as `initialize` (and the same accounts minus the unused `rent` sysvar);
+    /// with `creator_fee_on` set, swaps charge `amm_config.creator_fee_rate` to the pool
+    /// creator on the selected side.
+    ///
+    /// # Arguments
+    ///
+    /// * `ctx`- The context of accounts
+    /// * `init_amount_0` - the initial amount_0 to deposit
+    /// * `init_amount_1` - the initial amount_1 to deposit
+    /// * `open_time` - the timestamp allowed for swap
+    /// * `creator_fee_on` - `None` disables the creator fee; otherwise the creator fee model, 0：both token0 and token1 (depends on the input), 1: only token0, 2: only token1
+    ///
+    pub fn initialize_v2<'info>(
+        ctx: Context<'info, InitializeV2<'info>>,
+        init_amount_0: u64,
+        init_amount_1: u64,
+        open_time: u64,
+        creator_fee_on: Option<CreatorFeeOn>,
+    ) -> Result<()> {
+        Ok(())
+    }
+
+    /// Collect the creator fee, anyone can call it since the fee is always sent to the
+    /// pool creator, the payer only funds the creation of the creator's token accounts.
+    ///
+    /// # Arguments
+    ///
+    /// * `ctx` - The context of accounts
+    ///
+    pub fn collect_creator_fee_permissionless(
+        ctx: Context<CollectCreatorFeePermissionless>,
+    ) -> Result<()> {
+        Ok(())
+    }
 }
