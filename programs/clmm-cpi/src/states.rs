@@ -12,12 +12,12 @@ pub const TICK_ARRAY_SEED: &str = "tick_array";
 pub const OBSERVATION_SEED: &str = "observation";
 
 // Number of ObservationState element
-pub const OBSERVATION_NUM: usize = 1000;
+pub const OBSERVATION_NUM: usize = 100;
 pub const TICK_ARRAY_SIZE_USIZE: usize = 60;
 pub const TICK_ARRAY_SIZE: i32 = 60;
 // Number of rewards Token
 pub const REWARD_NUM: usize = 3;
-pub const OBSERVATION_UPDATE_DURATION_DEFAULT: u16 = 15;
+pub const OBSERVATION_UPDATE_DURATION_DEFAULT: u32 = 15;
 pub const FEE_RATE_DENOMINATOR_VALUE: u32 = 1_000_000;
 
 /// Holds the current owner of the factory
@@ -100,9 +100,8 @@ pub struct PoolState {
     /// The current tick of the pool, i.e. according to the last tick transition that was run.
     pub tick_current: i32,
 
-    /// the most-recently updated index of the observations array
-    pub observation_index: u16,
-    pub observation_update_duration: u16,
+    pub padding3: u16,
+    pub padding4: u16,
 
     /// The fee growth as a Q64.64 number, i.e. fees of token_0 and token_1 collected per
     /// unit of liquidity for the entire life of the pool.
@@ -113,11 +112,7 @@ pub struct PoolState {
     pub protocol_fees_token_0: u64,
     pub protocol_fees_token_1: u64,
 
-    /// The amounts in and out of swap token_0 and token_1
-    pub swap_in_amount_token_0: u128,
-    pub swap_out_amount_token_1: u128,
-    pub swap_in_amount_token_1: u128,
-    pub swap_out_amount_token_0: u128,
+    pub padding5: [u128; 4],
 
     /// Bitwise representation of the state of the pool
     /// bit0, 1: disable open position and increase liquidity, 0: normal
@@ -125,30 +120,35 @@ pub struct PoolState {
     /// bit2, 1: disable collect fee, 0: normal
     /// bit3, 1: disable collect reward, 0: normal
     /// bit4, 1: disable swap, 0: normal
+    /// bit5, 1: disable limit order, 0: normal
     pub status: u8,
+    /// Fee on which token (0 = FromInput, 1 = Token0Only, 2 = Token1Only)
+    pub fee_on: u8,
+    /// Client-supplied index seed (u16 LE) for create_customizable_pool_v2 pools; [0,0] = legacy pool.
+    pub seed_index: [u8; 2],
     /// Leave blank for future use
-    pub padding: [u8; 7],
+    pub padding: [u8; 4],
 
     pub reward_infos: [RewardInfo; REWARD_NUM],
 
     /// Packed initialized tick array state
     pub tick_array_bitmap: [u64; 16],
 
-    /// except protocol_fee and fund_fee
-    pub total_fees_token_0: u64,
-    /// except protocol_fee and fund_fee
-    pub total_fees_claimed_token_0: u64,
-    pub total_fees_token_1: u64,
-    pub total_fees_claimed_token_1: u64,
+    pub padding6: [u64; 4],
 
     pub fund_fees_token_0: u64,
     pub fund_fees_token_1: u64,
 
     // The timestamp allowed for swap in the pool.
+    // Note: The open_time is disabled for now.
     pub open_time: u64,
+    // account recent update epoch
+    pub recent_epoch: u64,
 
+    /// Dynamic fee info
+    pub dynamic_fee_info: DynamicFeeInfo,
     // Unused bytes for future upgrades.
-    pub padding1: [u64; 25],
+    pub padding1: [u64; 14],
     pub padding2: [u64; 32],
 }
 
@@ -178,6 +178,51 @@ impl PoolState {
         + 512;
 }
 
+/// Dynamic fee information for pool configuration
+#[zero_copy(unsafe)]
+#[repr(C, packed)]
+#[derive(Debug, PartialEq, Eq)]
+pub struct DynamicFeeInfo {
+    /// Period that determines the high frequency trading time window (in seconds).
+    pub filter_period: u16,
+    /// Period that determines when the dynamic fee starts to decrease (in seconds).
+    pub decay_period: u16,
+    /// Dynamic fee rate decrement rate, used for volatility reference decay.
+    pub reduction_factor: u16,
+    /// Factor used to scale the dynamic fee component in the fee rate calculation.
+    pub dynamic_fee_control: u32,
+    /// Maximum value for the volatility accumulator, used to cap the dynamic fee rate.
+    pub max_volatility_accumulator: u32,
+
+    /// Active tick spacing index at the last reference update.
+    pub tick_spacing_index_reference: i32,
+    /// Volatility reference value, stores the decayed volatility accumulator.
+    pub volatility_reference: u32,
+    /// Volatility accumulator, used to calculate the dynamic fee rate.
+    pub volatility_accumulator: u32,
+    /// Last timestamp (block time) when `volatility_reference` and `tick_spacing_index_reference` were updated.
+    pub last_update_timestamp: u64,
+    /// Reserved for future upgrades.
+    pub padding: [u8; 46],
+}
+
+impl Default for DynamicFeeInfo {
+    fn default() -> Self {
+        Self {
+            filter_period: 0,
+            decay_period: 0,
+            reduction_factor: 0,
+            dynamic_fee_control: 0,
+            max_volatility_accumulator: 0,
+            tick_spacing_index_reference: 0,
+            volatility_reference: 0,
+            volatility_accumulator: 0,
+            last_update_timestamp: 0,
+            padding: [0; 46],
+        }
+    }
+}
+
 #[derive(Copy, Clone, AnchorSerialize, AnchorDeserialize, Debug, PartialEq)]
 /// State of reward
 pub enum RewardState {
@@ -205,8 +250,8 @@ pub struct RewardInfo {
     pub last_update_time: u64,
     /// Q64.64 number indicates how many tokens per second are earned per unit of liquidity.
     pub emissions_per_second_x64: u128,
-    /// The total amount of reward emissioned
-    pub reward_total_emissioned: u64,
+    /// The total amount of reward emitted
+    pub reward_total_emitted: u64,
     /// The total amount of claimed reward
     pub reward_claimed: u64,
     /// Reward token mint.
@@ -228,7 +273,7 @@ impl RewardInfo {
 #[derive(Default, Debug)]
 pub struct PersonalPositionState {
     /// Bump to identify PDA
-    pub bump: u8,
+    pub bump: [u8; 1],
 
     /// Mint address of the tokenized position
     pub nft_mint: Pubkey,
@@ -259,8 +304,10 @@ pub struct PersonalPositionState {
 
     // Position reward info
     pub reward_infos: [PositionRewardInfo; REWARD_NUM],
+    // account update recent epoch
+    pub recent_epoch: u64,
     // Unused bytes for future upgrades.
-    pub padding: [u64; 8],
+    pub padding: [u64; 7],
 }
 
 impl PersonalPositionState {
@@ -312,8 +359,10 @@ pub struct ProtocolPositionState {
 
     /// The reward growth per unit of liquidity as of the last update to liquidity
     pub reward_growth_inside: [u128; REWARD_NUM], // 24
+    // account update recent epoch
+    pub recent_epoch: u64,
     // Unused bytes for future upgrades.
-    pub padding: [u64; 8],
+    pub padding: [u64; 7],
 }
 
 impl ProtocolPositionState {
@@ -327,8 +376,10 @@ pub struct TickArrayState {
     pub start_tick_index: i32,
     pub ticks: [TickState; TICK_ARRAY_SIZE_USIZE],
     pub initialized_tick_count: u8,
+    // account update recent epoch
+    pub recent_epoch: u64,
     // Unused bytes for future upgrades.
-    pub padding: [u8; 115],
+    pub padding: [u8; 107],
 }
 
 impl TickArrayState {
@@ -350,10 +401,21 @@ pub struct TickState {
     pub fee_growth_outside_0_x64: u128,
     pub fee_growth_outside_1_x64: u128,
 
-    // Reward growth per unit of liquidity like fee, array of Q64.64
+    /// Reward growth per unit of liquidity like fee, array of Q64.64
     pub reward_growths_outside_x64: [u128; REWARD_NUM],
-    // Unused bytes for future upgrades.
-    pub padding: [u32; 13],
+
+    // Limit order related fields
+    /// Order phase of the tick, used as a FIFO cohort index for limit orders
+    pub order_phase: u64,
+    /// The amount of limit orders that have never been matched,
+    /// only counts newly opened orders, not partially filled ones
+    pub orders_amount: u64,
+    /// Remaining part filled orders amount
+    pub part_filled_orders_remaining: u64,
+    /// Cumulative unfilled ratio for the current part-filled cohort (Q64.64 format).
+    /// Starts at Q64(1) when a new cohort forms, multiplied down as fills occur.
+    pub unfilled_ratio_x64: u128,
+    pub padding: [u32; 3],
 }
 
 impl TickState {
@@ -384,15 +446,13 @@ impl TickArrayBitmapExtension {
 pub struct Observation {
     /// The block timestamp of the observation
     pub block_timestamp: u32,
-    /// the price of the observation timestamp, Q64.64
-    pub sqrt_price_x64: u128,
-    /// the cumulative of price during the duration time, Q64.64
-    pub cumulative_time_price_x64: u128,
+    /// the cumulative of tick during the duration time
+    pub tick_cumulative: i64,
     /// padding for feature update
-    pub padding: u128,
+    pub padding: [u64; 4],
 }
 impl Observation {
-    pub const LEN: usize = 4 + 16 + 16 + 16;
+    pub const LEN: usize = 4 + 8 + 8 * 4;
 }
 
 #[account(zero_copy(unsafe))]
@@ -400,13 +460,18 @@ impl Observation {
 pub struct ObservationState {
     /// Whether the ObservationState is initialized
     pub initialized: bool,
+    /// recent update epoch
+    pub recent_epoch: u64,
+    /// the most-recently updated index of the observations array
+    pub observation_index: u16,
+    /// belongs to which pool
     pub pool_id: Pubkey,
     /// observation array
     pub observations: [Observation; OBSERVATION_NUM],
     /// padding for feature update
-    pub padding: [u128; 5],
+    pub padding: [u64; 4],
 }
 
 impl ObservationState {
-    pub const LEN: usize = 8 + 1 + 32 + (Observation::LEN * OBSERVATION_NUM) + 16 * 5;
+    pub const LEN: usize = 8 + 1 + 8 + 2 + 32 + (Observation::LEN * OBSERVATION_NUM) + 8 * 4;
 }
