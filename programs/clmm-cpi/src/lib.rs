@@ -6,6 +6,7 @@ pub mod states;
 
 pub use access_control::*;
 pub use context::*;
+pub use states::CreateCustomizableParams;
 
 use anchor_lang::prelude::*;
 
@@ -20,6 +21,14 @@ pub mod admin {
     declare_id!("DRayqG9RXYi8WHgWEmRQGrUWRWbhjYWYkCRJDd6JBBak");
     #[cfg(not(feature = "devnet"))]
     declare_id!("GThUX1Atko4tqhN2NaiTazWSeFWMuiUvfFnyJyUghFMJ");
+}
+
+pub mod limit_order_admin {
+    use anchor_lang::prelude::declare_id;
+    #[cfg(feature = "devnet")]
+    declare_id!("DRaypkxM96mjYYnqMmuYjsSL3stHxLf1CvYuTcqxUaav");
+    #[cfg(not(feature = "devnet"))]
+    declare_id!("Ray8HHtixhL9zvnokMyELCVGp622PDPJj96zcVC9RWp");
 }
 
 #[program]
@@ -300,6 +309,110 @@ pub mod raydium_clmm {
         amount_in: u64,
         amount_out_minimum: u64,
     ) -> Result<()> {
+        Ok(())
+    }
+
+    /// Creates a pool for the given token pair with customizable parameters
+    ///
+    /// # Arguments
+    ///
+    /// * `ctx` - The context of accounts
+    /// * `customizable_params` - the customizable parameters
+    ///
+    pub fn create_customizable_pool<'info>(
+        ctx: Context<'info, CreateCustomizablePool<'info>>,
+        customizable_params: CreateCustomizableParams,
+    ) -> Result<()> {
+        Ok(())
+    }
+
+    /// Creates a pool for the given token pair with a client-supplied u16 seed
+    /// index, allowing multiple pools per pair.
+    ///
+    /// # Arguments
+    ///
+    /// * `ctx` - The context of accounts
+    /// * `customizable_params` - the customizable parameters
+    /// * `seed_index` - non-zero u16 folded into the pool PDA seeds
+    ///
+    pub fn create_customizable_pool_v2(
+        ctx: Context<CreateCustomizablePoolV2>,
+        customizable_params: CreateCustomizableParams,
+        seed_index: u16,
+    ) -> Result<()> {
+        Ok(())
+    }
+
+    /// Place a limit order
+    /// # Arguments
+    ///
+    /// * `ctx` - The context of accounts
+    /// * `nonce_index` - The limit order nonce account index, used to create user's order nonce PDA account.
+    /// * `zero_for_one` - The direction of the order, true: zero for one, false: one for zero
+    /// * `tick_index` - The index of the tick
+    /// * `amount` - The amount of the order
+    ///
+    pub fn open_limit_order<'info>(
+        ctx: Context<'info, OpenLimitOrder<'info>>,
+        nonce_index: u8,
+        zero_for_one: bool,
+        tick_index: i32,
+        amount: u64,
+    ) -> Result<()> {
+        Ok(())
+    }
+
+    /// Increase a limit order
+    ///
+    /// # Arguments
+    ///
+    /// * `ctx` - The context of accounts
+    /// * `amount` - The increase amount of the order
+    ///
+    pub fn increase_limit_order<'info>(
+        ctx: Context<'info, IncreaseLimitOrder<'info>>,
+        amount: u64,
+    ) -> Result<()> {
+        Ok(())
+    }
+
+    /// Decrease/Cancel a limit order
+    /// First settle the filled portion of the order; only the remaining unfilled amount can be decreased.
+    /// Even if the specified amount is very large, the decrease will not exceed the remaining unfilled order amount.
+    /// It is recommended to call the `settle_limit_order` instruction before invoking this instruction to settle any filled portions of the order.
+    /// Make sure to check your order's remaining unfilled amount.
+    /// # Arguments
+    ///
+    /// * `ctx` - The context of accounts
+    /// * `amount` - The decrease amount of the order,
+    /// * `amount_min` - The minimum amount of the order, which serves as a slippage check
+    ///
+    pub fn decrease_limit_order<'info>(
+        ctx: Context<'info, DecreaseLimitOrder<'info>>,
+        amount: u64,
+        amount_min: u64,
+    ) -> Result<()> {
+        Ok(())
+    }
+
+    /// Settle a limit order
+    ///
+    /// # Arguments
+    ///
+    /// * `ctx` - The context of accounts
+    ///
+    pub fn settle_limit_order<'info>(ctx: Context<'info, SettleLimitOrder<'info>>) -> Result<()> {
+        Ok(())
+    }
+
+    /// Close a limit order
+    /// Closes the limit order account when unfilled amount is zero
+    ///
+    /// # Arguments
+    ///
+    /// * `ctx` - The context of accounts
+    ///
+    pub fn close_limit_order<'info>(ctx: Context<'info, CloseLimitOrder<'info>>) -> Result<()> {
         Ok(())
     }
 }
